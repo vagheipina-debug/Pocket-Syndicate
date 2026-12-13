@@ -1,0 +1,6 @@
+{
+  "name": "Pocket Syndicate",
+  "description": "One-handed cyberpunk deckbuilder and spatial noodle shop tactics game with after-hours blackmail and deterministic Daily Rush mode.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

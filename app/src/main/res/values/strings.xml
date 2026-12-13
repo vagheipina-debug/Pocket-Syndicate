@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Pocket Syndicate</string>
+    <string name="hub_subtitle">NEON NOODLES · UNDERWORLD INTEL</string>
+    <string name="action_continue_campaign">RESUME NIGHT SHIFT</string>
+    <string name="action_start_campaign">START NEW CAMPAIGN</string>
+    <string name="action_lunch_rush">LUNCH RUSH DAILY</string>
+    <string name="action_dossier">SYNDICATE DOSSIER</string>
+    <string name="action_end_turn">END TURN</string>
+    <string name="action_serve_bowl">SERVE BOWL</string>
+    <string name="action_plain_noodles">PLAIN NOODLES</string>
+    <string name="action_hold_tray">HOLD</string>
+    <string name="cd_pause_menu">Open shift pause and settings menu</string>
+    <string name="cd_alley_backdrop">Rain-slicked cyberpunk noodle alley backdrop</string>
+    <string name="cd_faction_emblem">Syndicate faction emblem</string>
+    <string name="cd_wok_slot">Kitchen wok ingredient slot</string>
+    <string name="cd_plain_noodles">Permanent reserve plain noodles</string>
+</resources>

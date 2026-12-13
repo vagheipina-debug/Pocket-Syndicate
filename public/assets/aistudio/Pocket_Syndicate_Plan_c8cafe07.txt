@@ -1,0 +1,255 @@
+================================================================================
+POCKET SYNDICATE — COMPLETE GAME DESIGN & ANDROID ARCHITECTURE PLAN
+================================================================================
+
+Target Platform : Android (Portrait 9:16, One-Handed Play)
+Genre           : Hybrid Deckbuilder + Spatial Restaurant Tactics
+Session Target  : 2 to 4 minutes per In-Game Day (5 minutes for Daily Rush)
+Core Pillars    :
+  1. Tactile One-Handed Flow (Drag, flick, and slide—minimal menus)
+  2. Tension Over Clutter (Icons first; deep stats on tap-and-hold)
+  3. Zero Unfair Soft-Locks (Always a playable move; never an unwinnable loop)
+
+
+--------------------------------------------------------------------------------
+1. PHASE A: THE NIGHT SHIFT (TURN-BASED KITCHEN & SEATING)
+--------------------------------------------------------------------------------
+
+A single Night Shift lasts 6 to 8 turns depending on the current venue.
+
+1.1 THE BOARD & SPATIAL LAYOUT
+  * Grid Scaling:
+      - Tier 1 (Alleyway Cart)     : 2x2 grid (4 booths)  | 6-turn shift
+      - Tier 2 (Subway Noodle Bar) : 2x3 grid (6 booths)  | 7-turn shift
+      - Tier 3 (Neon Penthouse)    : 2x4 grid (8 booths)  | 8-turn shift
+  * Adjacency Rules:
+      - Orthogonally adjacent booths (up, down, left, right) share a wall/aisle
+        and interact for both Rivalry Tension and Gossip Generation.
+      - Diagonal booths do NOT interact unless a seated patron has the ROWDY
+        modifier.
+  * Kitchen Counter (Bottom Zone):
+      - 3 Wok Slots (start with 2 unlocked; unlock 3rd slot in Tier 1/2 shop)
+      - 1 Holding Tray (unlockable; buffers 1 cooked bowl between turns)
+      - 1 Permanent Reserve Slot: Always holds a 0-cost "Plain Noodles" card so
+        the player can never be dead-hand locked.
+
+1.2 FACTIONS, EMBLEMS & PATRON ARCHETYPES
+Each syndicate uses a unique silhouette, emblem, and colorblind-safe frame:
+
+  [NEON VIPERS]
+    * Visuals : Fang emblem, hexagonal frame, cyan/magenta accents
+    * Craving : Spicy (Cyber-Chili, Wasabi Oil)
+    * Rivalry : Hates Iron Dogs
+    * Trait   : Impatient — Max Tension is 3 (instead of 4)
+
+  [IRON DOGS]
+    * Visuals : Gear-tooth emblem, heavy square frame, amber/gunmetal accents
+    * Craving : Savory (Synth-Pork, Bone Marrow)
+    * Rivalry : Hates Neon Vipers
+    * Trait   : Heavy Tippers — +$10 bonus cash on 3-card Masterwork bowls
+
+  [GHOST CARTEL]
+    * Visuals : Skull-mask emblem, diamond frame, violet/white accents
+    * Craving : Umami (Void Broth, Black Truffle)
+    * Rivalry : Neutral at low tension; hates ALL neighbors at Max Tension
+    * Trait   : Whisperers — +1 bonus Gossip Token if served while Calm (Tension <= 1)
+
+  Special Patron Modifiers (introduced from Day 3 onward):
+    * Enforcer : Adds +1 extra Tension to adjacent rivals each Patron Turn.
+    * Broker   : Doubles Gossip generated when seated next to another gang.
+    * Courier  : Leaves automatically after 2 turns if unserved (-$15 rep fine).
+
+1.3 STARTER DECK & COOKING MATRIX
+  * Starter Deck (12 Cards):
+      - 3x Cyber-Chili (Spicy)
+      - 3x Synth-Pork (Savory)
+      - 3x Void Broth (Umami)
+      - 2x Scallion Garnish (Wildcard — matches any flavor as a 2nd/3rd card)
+      - 1x Street Ice Tea (Cooling — reduces Tension by 1 without needing a wok)
+      - Plus Permanent Reserve: Plain Noodles (Always available, -1 Tension, $5)
+
+  * Cooking Combos (Play 1 to 3 cards into the Wok):
+      - 1 Card  (Snack)           : -1 Tension | $10 | Matches 1 craving icon
+      - 2 Cards (Signature Bowl)  : -2 Tension | $25 | +$10 tip if both match craving
+      - 3 Cards (Masterwork Dish) : -3 Tension (or resets to 0) | $45 | +1 Gossip Token
+
+1.4 STRICT TURN SEQUENCE & ACTION QUEUE
+To prevent race conditions or frozen states, lock player input during resolution
+and execute the Patron Turn via a strict sequential Action Queue:
+
+  PLAYER TURN:
+    1. Draw: Draw up to 5 Ingredient Cards (reshuffle discard pile if empty).
+    2. Seat: Drag 1 to 2 patrons from the Door Queue (max 3 waiting) to booths.
+       (Queue Overflow: If a 4th patron arrives to a full queue, the oldest
+       patron leaves and applies a -10% tip penalty for the shift.)
+    3. Cook: Flick 1 to 3 Ingredient Cards into the Wok.
+    4. Serve: Slide the finished bowl onto an occupied booth.
+
+  PATRON TURN (ACTION QUEUE — RESOLVE IN EXACT ORDER):
+    Step 1 [Serve & Depart]: Patrons whose Tension hits 0 or whose order is
+           fulfilled pay Cash + Tips and vacate their booth.
+    Step 2 [Generate Gossip]: If a served patron sits orthogonally adjacent to a
+           different faction AND both booths have Tension <= 2, generate 1
+           Faction-Tagged Gossip Card (e.g., "Viper Intel").
+    Step 3 [Tension Tick]: All remaining unserved patrons gain +1 Tension.
+           Patrons adjacent to a Rival gain +1 additional Tension (+2 total).
+    Step 4 [Brawl Check]: If any patron hits Max Tension AND sits adjacent to
+           a Rival, a Bar Brawl erupts:
+           - Both involved booths take 1 to 2 Durability damage.
+           - Adjacent patrons flee without paying.
+           - Shift ends immediately with a Cleanup Penalty (-$20).
+    Step 5 [Clock & Spawn]: Advance Shift Clock by 1 turn and spawn 1 to 2 new
+           patrons into the Door Queue.
+
+
+--------------------------------------------------------------------------------
+2. PHASE B: AFTER-HOURS (BLACKMAIL BOARD, ECONOMY & UPGRADES)
+--------------------------------------------------------------------------------
+
+2.1 THE BLACKMAIL BOARD (DISTRICT MAP)
+Between shifts, spend collected Gossip Cards across 3 to 4 city districts:
+
+  * Sell Gossip (Instant Cash):
+      - Trade 1 Gossip Card to a rival boss for $40 to $80 cash.
+      - Trade-off: Increases the leaked faction's HEAT (+1 starting Tension for
+        that faction on the next Night Shift).
+  * Leak Gossip (Market Manipulation):
+      - Publicly expose a faction to crash their street prices by 50% for the
+        next morning, letting you buy rare Tier-2/Tier-3 ingredients cheap.
+  * Hold Leverage (Deck Control):
+      - Burn 2 Gossip Cards to add a 0-cost TRUCE CARD into your deck for the
+        next shift. Playing a Truce Card freezes rivalry Tension between two
+        adjacent gangs for 2 turns.
+
+2.2 SHOP UPGRADES & DECK MANAGEMENT
+  * Furniture Upgrades:
+      - Reinforced Steel Tables : Survives 2 Brawls before breaking.
+      - Soundproof Booths       : Blocks adjacency Tension bleed & Brawl splash.
+      - Neon Curb Sign          : Increases patron tip multiplier (+15%) and
+                                  raises Broker spawn chance.
+  * Kitchen Upgrades:
+      - 3rd Wok Slot            : Unlocks 3-card Masterwork combos.
+      - Prep Holding Tray       : Save 1 cooked bowl for the next turn.
+  * Deck Thinning & Menu Expansion:
+      - Buy new Tier-2/3 Ingredient Cards (Ghost Pepper, Wagyu Synth, Truffle).
+      - Pay $30 to permanently remove a weak starter card so combos draw reliably.
+
+2.3 CAMPAIGN PROGRESSION & BOSS SHIFTS
+  * Every 5th Day triggers a "Syndicate Inspection" Boss Shift:
+      - A Faction Lieutenant occupies a booth for 3 turns and demands two
+        consecutive Signature/Masterwork bowls.
+      - Clearing the Inspection unlocks the next Venue Tier and higher-stakes
+        Blackmail contracts.
+
+
+--------------------------------------------------------------------------------
+3. ANDROID-FIRST UX, ERGONOMICS & POLISH
+--------------------------------------------------------------------------------
+
+3.1 PORTRAIT (9:16) ONE-HANDED LAYOUT & SAFE AREAS
+  * Screen Zoning (Top to Bottom):
+      - Top 10%    : Safe Area + HUD (Shift Clock, Cash, Gossip, Pause button)
+      - Middle 40% : Noodle Shop Booth Grid + Door Queue
+      - Bottom 40% : Wok Slots + Curved Fan of 4 to 5 Ingredient Cards
+      - Bottom 10% : Gesture Navigation Clearance (no draggable card edges here)
+  * Ergonomics & Touch Targets:
+      - Minimum button size: 48 x 48 dp.
+      - Magnetic snap radius for Wok slots and Booths: 64 dp.
+      - Horizontal edge padding: Keep cards 16 to 24 dp inward from left/right
+        screen edges so Android's system Back swipe never cancels a card drag.
+      - Test layouts across 16:9, 20:9, and 21:9 aspect ratios using Android
+        WindowInsets (displayCutout + systemGestures + navigationBars).
+
+3.2 TACTILE INTERACTION & HAPTIC LANGUAGE
+  * Pre-Drop Seating Preview:
+      - While dragging a patron over an empty booth, draw dashed RED skull lines
+        to Rival neighbors and solid GOLD lines to Gossip-compatible neighbors
+        before the player lifts their finger.
+  * Distinct Haptic Cues (Android VibrationEffect):
+      - Light Tick          : Card snaps into Wok slot.
+      - Crisp Thud          : Bowl lands on a booth.
+      - Double-Pulse Rumble : Booth enters Critical Tension (1 away from Brawl).
+      - Heavy Buzz          : Bar Brawl erupts.
+
+3.3 "LUNCH RUSH" DAILY SEED MODE
+  * A standalone 5-minute arcade shift unlocked after Day 2.
+  * Uses a daily deterministic PRNG seed so every player faces the exact same
+    Door Queue sequence and card draw order.
+  * Scoring Formula:
+      Score = (Cash Earned * 10) + (Gossip Generated * 150) - (Brawls * 500)
+  * Compete on a daily leaderboard without affecting Story Campaign progress.
+
+3.4 INSTANT AUTO-SAVE & LIFECYCLE SAFETY
+  * Save a complete state snapshot (JSON or SQLite) after every Action Queue
+    step AND inside Android's onPause() / onStop() callbacks:
+      - RNG Seed & Call Counter
+      - Current Day, Turn Index, Venue Tier
+      - Deck, Hand, and Discard Card IDs
+      - Booth Array (Occupant Faction, Trait, Tension, Durability)
+      - Cash, Heat Levels, and Gossip Inventory
+
+
+--------------------------------------------------------------------------------
+4. COMMON PITFALLS, EDGE CASES & TECHNICAL SAFEGUARDS
+--------------------------------------------------------------------------------
+
+1. DEAD-HAND SOFT-LOCKS
+   * Problem : Drawing all Spicy cards when 3 patrons want Savory causes an
+     unfair, unavoidable Brawl.
+   * Fix     : Keep the permanent 0-cost Plain Noodles card in a dedicated
+     side slot (-1 Tension, $5) so the player always has a stalling play.
+
+2. INFORMATION OVERLOAD ON SMALL SCREENS
+   * Problem : Showing card text, craving names, tension numbers, and rivalry
+     rules simultaneously makes 6-inch phone screens unreadable.
+   * Fix     : Show only clean icons during active play (1-2 craving icons,
+     1-3 flame icons for tension). Reveal full text on tap-and-hold tooltips.
+
+3. TURN-ORDER LOGIC DESYNCS
+   * Problem : Simultaneous events (patron departs, brawl starts, clock hits 0)
+     freeze the turn state or double-trigger rewards.
+   * Fix     : Use a strict single-threaded Command / Action Queue that locks
+     player touch input and resolves steps 1 through 5 sequentially.
+
+4. SNOWBALLING DIFFICULTY
+   * Problem : Losing tables in a brawl cuts income, making repairs impossible
+     and dooming the next shift.
+   * Fix     : Broken tables auto-repair for free with duct tape at 1
+     Durability; paid Steel upgrades increase Max Durability and tip bonuses.
+
+5. ANDROID ASPECT RATIO & GESTURE CONFLICTS
+   * Problem : Camera punch-holes hide the HUD; bottom gesture bars or side
+     back-swipes hijack card drags.
+   * Fix     : Anchor all UI inside WindowInsets safe margins, leave the bottom
+     10% empty of card edges, and pad cards 16-24 dp from left/right edges.
+
+6. PARTICLE & THERMAL FRAME DROPS
+   * Problem : Neon glow, wok steam, and brawl smoke running together cause
+     overheating and frame drops on mid-range Android devices.
+   * Fix     : Use object/sprite pooling (zero per-turn allocations), cap
+     active particles per booth, and provide a Battery Saver (Low VFX) toggle.
+
+7. DAILY SEED DESYNCS
+   * Problem : Calling the shared system RNG for UI particle jitter alters the
+     gameplay RNG sequence in Daily Mode.
+   * Fix     : Isolate a dedicated seeded PRNG strictly for gameplay logic
+     (patron spawns and deck shuffles), separate from visual/audio randomness.
+
+8. FIRST-TIME ONBOARDING FRICTION
+   * Problem : Text tutorials bore mobile players before they cook a single bowl.
+   * Fix     : Run an interactive 3-turn Day 1 shift with only 2 booths, 1
+     starting rival pair, and highlighted drag arrows—zero modal pop-ups.
+
+
+--------------------------------------------------------------------------------
+5. RECOMMENDED BETA TELEMETRY & BALANCING TARGETS
+--------------------------------------------------------------------------------
+Track these anonymous gameplay metrics during closed testing to tune difficulty:
+  * Average Day Duration      : Target 2.5 to 3.5 minutes.
+  * Brawl Rate (Days 1-3)     : Target 15% to 25% (teaches tension without
+                                feeling punishing).
+  * Plain Noodles Usage Rate  : If > 30% of turns, starter deck needs more
+                                Wildcard/Garnish cards.
+  * Day 2 Retention Drop-Off  : Watch for players quitting during Phase B; keep
+                                After-Hours shopping to 30-45 seconds max.
+================================================================================
